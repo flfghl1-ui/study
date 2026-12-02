@@ -643,6 +643,7 @@
       const c = app.queue[app.queueIdx];
       const actualTrue = isTruthyFlag(c.is_true);
       const isCorrect = (userSaysTrue === actualTrue);
+      try { if (window.AndroidStudyGate && window.AndroidStudyGate.onOxAnswered) window.AndroidStudyGate.onOxAnswered(isCorrect); } catch (e) {}
 
       const prev = app.oxLogs[c.card_id] || {
         card_id: c.card_id, streak: 0, interval_days: 0, total_tries: 0, wrong_count: 0
