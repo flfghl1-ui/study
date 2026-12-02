@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>감정평가사 1차 모바일 OX 퀴즈</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F1F5F9;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, select, input { touch-action: manipulation; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .fade-in { animation: fadeIn 0.16s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .full-exp-body { font-size: 13.5px; line-height: 1.75; color: #334155; word-break: keep-all; white-space: pre-wrap; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Compact Mobile Top Header -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0">OX</span>
+        <div class="min-w-0">
+          <h1 class="text-sm font-extrabold leading-tight truncate">감평 1차 모바일 OX</h1>
+          <div id="sync-status-sub" class="text-[10px] text-slate-300 truncate">시트 연결 대기 중</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-audio-toggle" type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">🎧 듣기</button>
+        <button id="btn-sync-now" type="button" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-emerald-300 border border-slate-700 transition" title="구글 시트 동기화">🔄</button>
+        <button id="btn-open-settings" type="button" class="px-2.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-600 text-xs font-bold text-white transition">⚙️ 시트 연결</button>
+      </div>
+    </div>
+
+    <!-- Subject Filter Pills -->
+    <div class="max-w-xl mx-auto px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="subject-pills"></div>
+  </header>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl max-w-[90vw] text-center fade-in"></div>
+
+  <!-- Main Mobile Quiz Workspace -->
+  <main class="flex-1 max-w-xl w-full mx-auto px-3 pt-3 pb-44 flex flex-col gap-3">
+    <!-- Today Stats + Mode Switcher -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs space-y-2.5">
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-slate-50 rounded-xl py-1.5 px-1">
+          <div class="text-[10px] font-semibold text-slate-500">오늘 복습</div>
+          <div id="stat-today" class="text-base font-extrabold text-blue-700">0</div>
+        </div>
+        <div class="bg-amber-50 rounded-xl py-1.5 px-1">
+          <div class="text-[10px] font-semibold text-amber-700">남은 우선복습</div>
+          <div id="stat-due" class="text-base font-extrabold text-amber-700">0</div>
+        </div>
+        <div class="bg-emerald-50 rounded-xl py-1.5 px-1">
+          <div class="text-[10px] font-semibold text-emerald-700">암기 졸업</div>
+          <div id="stat-mastered" class="text-base font-extrabold text-emerald-700">0</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-bold">
+        <button type="button" data-mode="priority" class="mode-btn py-1.5 rounded-lg bg-slate-900 text-white transition">🔥 우선 복습</button>
+        <button type="button" data-mode="pc_weak" class="mode-btn py-1.5 rounded-lg text-slate-600 transition">⭐ PC 헷갈림·X</button>
+        <button type="button" data-mode="all" class="mode-btn py-1.5 rounded-lg text-slate-600 transition">📚 전체 지문</button>
+      </div>
+    </div>
+
+    <!-- Empty / Setup Prompt Card -->
+    <section id="empty-card" class="hidden bg-white rounded-3xl border border-slate-200 p-6 text-center shadow-sm space-y-3 my-auto">
+      <div class="text-3xl">📱</div>
+      <h2 id="empty-title" class="text-base font-extrabold text-slate-900">구글 시트를 연결해 주세요</h2>
+      <p id="empty-desc" class="text-xs text-slate-500 leading-relaxed">
+        오른쪽 위 <strong>⚙️ 시트 연결</strong>에서 배포한 Google Apps Script 주소를 한 번만 입력하면, PC에서 풀고 해설을 받은 기출 지문들이 1문장씩 OX 카드로 자동 동기화됩니다.
+      </p>
+      <div class="pt-1 flex justify-center gap-2">
+        <button id="btn-empty-settings" type="button" class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition">⚙️ 시트 주소 입력하기</button>
+        <button id="btn-empty-sync" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">🔄 다시 불러오기</button>
+      </div>
+    </section>
+
+    <!-- Single-Sentence OX Quiz Card -->
+    <!-- Hands-Free Audio Listening Bar (shown only when 🎧 듣기 is active) -->
+    <section id="audio-bar" class="hidden bg-indigo-950 text-white rounded-2xl p-3 shadow-md space-y-2 fade-in">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          <span id="audio-status-text" class="text-xs font-extrabold truncate">🎧 자동 듣기 준비 중...</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-audio-skip" type="button" class="px-2 py-1 rounded-lg bg-indigo-800 hover:bg-indigo-700 text-[11px] font-bold">⏭ 다음</button>
+          <button id="btn-audio-stop" type="button" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-[11px] font-bold">⏹ 중지</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-indigo-200 pt-1 border-t border-indigo-800/80">
+        <div class="flex items-center gap-1.5">
+          <span>속도</span>
+          <select id="sel-audio-rate" class="rounded-md bg-indigo-900 border border-indigo-700 text-white px-1.5 py-0.5 text-[11px] font-bold">
+            <option value="1.0">1.0x</option>
+            <option value="1.2" selected>1.2x</option>
+            <option value="1.35">1.35x</option>
+            <option value="1.5">1.5x</option>
+          </select>
+          <span class="ml-1">생각</span>
+          <select id="sel-audio-pause" class="rounded-md bg-indigo-900 border border-indigo-700 text-white px-1.5 py-0.5 text-[11px] font-bold">
+            <option value="1">1초</option>
+            <option value="2" selected>2초</option>
+            <option value="3">3초</option>
+            <option value="4">4초</option>
+            <option value="6">6초</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-1 cursor-pointer select-none font-bold text-white">
+          <input id="chk-audio-exp" type="checkbox" checked class="rounded border-indigo-500" />
+          <span>해설 읽기</span>
+        </label>
+      </div>
+    </section>
+
+    <section id="quiz-card" class="hidden bg-white rounded-3xl border-2 border-slate-200 p-5 shadow-md space-y-4 fade-in">
+      <!-- Card Metadata Badges -->
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span id="card-priority-badge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800">🔥 PC 헷갈림</span>
+          <span id="card-source-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800">34회 민법 21번 · ③</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span id="card-queue-pos" class="text-[11px] font-bold text-slate-400">1 / 20</span>
+          <button id="btn-hide-card" type="button" title="문맥 없이 풀기 어려운 지문 숨기기" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 text-[10px] font-bold transition">제외</button>
+        </div>
+      </div>
+
+      <div id="card-unit-label" class="text-xs font-bold text-slate-500">물권법 › 물권의 객체</div>
+
+      <!-- Optional Case Premise Box (auto-shown only for 사례형 / 甲·乙·X context-dependent statements) -->
+      <div id="card-premise-box" class="hidden rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed break-keep">
+        <div class="text-[10px] font-extrabold text-slate-500 mb-1">📋 사례 전제</div>
+        <p id="card-premise-text"></p>
+      </div>
+
+      <!-- The Single Statement (Large, Crisp, One-Glance Readable) -->
+      <div class="py-3 px-1">
+        <p id="card-statement" class="text-lg sm:text-xl font-bold text-slate-900 leading-relaxed break-keep"></p>
+      </div>
+
+      <!-- Instant Feedback & Explanation Area (revealed after tapping O or X) -->
+      <div id="answer-panel" class="hidden pt-3 border-t border-slate-200 space-y-3 fade-in">
+        <div id="answer-banner" class="rounded-2xl p-3.5 text-sm font-extrabold flex items-center justify-between gap-2"></div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
+          <div class="text-[11px] font-extrabold text-indigo-800">💡 이 지문 핵심 해설</div>
+          <p id="answer-choice-exp" class="whitespace-pre-line text-xs sm:text-sm text-slate-800 leading-relaxed break-keep"></p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
+          <span id="answer-sr-info" class="text-[11px] font-bold text-slate-500"></span>
+          <button id="btn-toggle-full-exp" type="button" class="text-xs font-bold text-indigo-700 hover:underline">📖 전체 해설 펼치기 ▾</button>
+        </div>
+
+        <div id="full-exp-box" class="hidden bg-indigo-50/50 border border-indigo-200 rounded-2xl p-3.5 max-h-72 overflow-y-auto full-exp-body"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fixed Bottom One-Hand Thumb Zone -->
+  <footer id="thumb-footer" class="hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t-2 border-slate-200 px-3 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.12)]">
+    <div class="max-w-xl mx-auto space-y-2">
+      <!-- Before Answer: Huge O / X Buttons -->
+      <div id="ox-btn-row" class="grid grid-cols-2 gap-2.5">
+        <button id="btn-choose-o" type="button" class="h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-2xl font-extrabold shadow-md transition flex items-center justify-center gap-2">
+          <span>O</span><span class="text-sm font-bold opacity-90">맞다</span>
+        </button>
+        <button id="btn-choose-x" type="button" class="h-14 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-2xl font-extrabold shadow-md transition flex items-center justify-center gap-2">
+          <span>X</span><span class="text-sm font-bold opacity-90">틀리다</span>
+        </button>
+      </div>
+
+      <!-- After Answer: △ 내일 다시 + 다음 지문 ▶ -->
+      <div id="next-btn-row" class="hidden grid grid-cols-3 gap-2">
+        <button id="btn-mark-unsure" type="button" class="h-13 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border-2 border-amber-300 text-xs sm:text-sm font-extrabold transition">
+          △ 아리송 (내일)
+        </button>
+        <button id="btn-next-card" type="button" class="col-span-2 h-13 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-base font-extrabold shadow-md transition">
+          다음 지문 ▶
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Settings Modal: Google Apps Script URL -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">구글 시트 실시간 연동 설정</h3>
+        <button id="btn-close-settings" type="button" class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">✕</button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <label class="font-bold text-slate-700 block">Google Apps Script 웹 앱 URL</label>
+        <input id="input-script-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          PC 1차 트래커에 입력한 것과 똑같은 Apps Script 웹 앱 URL을 넣으면, PC에서 푼 지문·해설과 폰 OX 복습 기록이 실시간으로 자동 연동됩니다.
+        </p>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btn-test-url" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">연결 테스트</button>
+        <button id="btn-save-url" type="button" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-xs">저장 후 동기화</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_URL_KEY = "val1_cloud_sync_url_v1";
+    const STORAGE_CARDS_KEY = "val1_mobile_ox_cards_v1";
+    const STORAGE_OXLOGS_KEY = "val1_mobile_ox_logs_v1";
+    const STORAGE_TODAY_KEY = "val1_mobile_ox_today_v1";
+    const STORAGE_HIDDEN_KEY = "val1_mobile_ox_hidden_v1";
+
+    const SUBJECTS = ["전체", "민법", "경제학원론", "부동산학원론", "감정평가 관계 법규", "회계학"];
+    const SHORT_SUBJ = {
+      "전체": "전체",
+      "민법": "민법",
+      "경제학원론": "경제학",
+      "부동산학원론": "부동산학",
+      "감정평가 관계 법규": "관계법규",
+      "회계학": "회계학"
+    };
+    const CHOICE_SYM = ["", "①", "②", "③", "④", "⑤"];
+    const SR_INTERVALS = [1, 3, 7, 14, 30];
+
+    const app = {
+      scriptUrl: "",
+      cards: [],
+      oxLogs: {}, // card_id -> { card_id, streak, interval_days, next_review_date, last_result, last_reviewed_at, total_tries, wrong_count }
+      subject: "전체",
+      mode: "priority", // "priority" | "pc_weak" | "all"
+      queue: [],
+      queueIdx: 0,
+      answered: false,
+      todayCount: 0,
+      pendingRequeue: [], // wrong cards today pushed to back of session queue
+      hiddenIds: {} // card_id -> true (user-excluded non-standalone cards)
+    };
+
+    function todayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function addDaysISO(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2400);
+    }
+
+    function loadLocal() {
+      try {
+        app.scriptUrl = localStorage.getItem(STORAGE_URL_KEY) || "";
+        const c = localStorage.getItem(STORAGE_CARDS_KEY);
+        if (c) app.cards = JSON.parse(c) || [];
+        const l = localStorage.getItem(STORAGE_OXLOGS_KEY);
+        if (l) app.oxLogs = JSON.parse(l) || {};
+        const t = JSON.parse(localStorage.getItem(STORAGE_TODAY_KEY) || "{}");
+        app.todayCount = (t.date === todayISO()) ? (t.count || 0) : 0;
+        const h = localStorage.getItem(STORAGE_HIDDEN_KEY);
+        if (h) app.hiddenIds = JSON.parse(h) || {};
+      } catch (e) {}
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORAGE_URL_KEY, app.scriptUrl);
+        localStorage.setItem(STORAGE_CARDS_KEY, JSON.stringify(app.cards));
+        localStorage.setItem(STORAGE_OXLOGS_KEY, JSON.stringify(app.oxLogs));
+        localStorage.setItem(STORAGE_TODAY_KEY, JSON.stringify({ date: todayISO(), count: app.todayCount }));
+        localStorage.setItem(STORAGE_HIDDEN_KEY, JSON.stringify(app.hiddenIds));
+      } catch (e) {}
+    }
+
+    function isPlayableOxCard(card) {
+      if (!card || !card.card_id) return false;
+      if (app.hiddenIds && app.hiddenIds[card.card_id]) return false;
+      const s = String(card.statement || "").trim();
+      if (s.length < 18) return false;
+      // Reject blank-fill / pair / matching / box-combination fragments like "ㄱ: 10, ㄴ: 30", "가 - 나", "(ㄱ) ..."
+      if (/^[ㄱ-ㅎ가-마A-Z\(\)\s]{1,5}[:\-→=]/.test(s)) return false;
+      if (/[ㄱ-ㅁ]\s*[:\-]\s*[^,\n]{1,25}[,\/]\s*[ㄱ-ㅁ]\s*[:\-]/.test(s)) return false;
+      if (/^[ㄱ-ㅁ,\s\(\)]+$/.test(s)) return false;
+      if (/^[\d,\.\s%원억만년개월일\-\+\/]+$/.test(s)) return false;
+      // Block explanation lines that leaked in as statements (real exam choices NEVER use polite ~습니다/입니다/요 or start with (O)/(X)/해설/함정/예시)
+      if (/^(?:[①②③④⑤]번|[\(\[]\s*(?:⭕|❌|○|×|[OXox])\s*[\)\]]|(?:⭕|❌)|정답\s*[:：]|해설\s*[:：]|함정\s*[:：]|예시\s*[:：]|현실\s*예시|핵심\s*포인트)/.test(s)) return false;
+      if (/(?:습니다|입니다|됩니다|합니다|있습니다|없습니다|않습니다|못합니다|봅니다|같습니다|집니다|요)\.?$/.test(s)) return false;
+      // Must end like a formal Korean exam declarative sentence ("~다." / "~다")
+      if (!/다\.?$/.test(s)) return false;
+      return true;
+    }
+
+    function getPlayableCards() {
+      return app.cards.filter(isPlayableOxCard);
+    }
+
+    function hideCurrentCard() {
+      const card = app.queue[app.queueIdx];
+      if (!card) return;
+      app.hiddenIds[card.card_id] = true;
+      saveLocal();
+      showToast("이 지문을 OX 목록에서 제외했습니다.");
+      rebuildQueue();
+    }
+
+    function needsCasePremise(statement) {
+      const s = String(statement || "");
+      return /[甲乙丙丁戊]/.test(s)
+        || /(?:^|[\s\(])[XYAB](?:토지|건물|부동산|주택|채권|물건|의|를|을|에|는|가)/.test(s)
+        || /(?:그\s*타인|위\s*(?:사례|계약|토지|건물|매매|등기|경우|처분|거래)|이\s*경우|갑은|을은|병은|정은|갑의|을의|병의|갑에게|을에게)/.test(s);
+    }
+
+    function extractCasePremiseFromFullExp(card) {
+      const fullTxt = String(card.full_explanation || "").trim();
+      if (!fullTxt) return "";
+      const firstCircle = fullTxt.indexOf("①");
+      if (firstCircle <= 0) return "";
+
+      const rawHead = fullTxt.slice(0, Math.min(firstCircle, 1200));
+      const lines = rawHead.split(/\r?\n/)
+        .map((l) => l.replace(/^[\s\*\-\•\·]+/, "").replace(/\*\*/g, "").trim())
+        .filter((l) => {
+          if (!l) return false;
+          if (/^(?:🔍|기출\s*원문|출처\s*[:：]|등급\s*[:：]|출제\s*빈도)/.test(l)) return false;
+          if (/^\d{4}년\s*제\d+회/.test(l) && /문제지|원본|등급/.test(l)) return false;
+          return true;
+        });
+
+      let stem = lines.join(" ").replace(/\s+/g, " ").trim();
+      // Remove leading question number like "30(30). " or "30. " or "문 30."
+      stem = stem.replace(/^(?:문\s*)?\d{1,3}(?:\(\d{1,3}\))?[\.\)]\s*/, "").trim();
+      // Remove trailing question prompt ("이에 관한 설명으로 옳은 것은? (다툼이 있으면 판례에 따름)") so O/X answer is never spoiled
+      stem = stem
+        .replace(/\(다툼이\s*있으면[^)]*\)/g, "")
+        .replace(/(?:이에\s*관한|다음|위\s*사례에\s*관한|아래)?\s*(?:설명|기술|내용)(?:으로|중)\s*(?:옳은|옳지\s*않은|틀린|맞는|적절한|부적절한|타당한|해당하는|해당하지\s*않는|가장\s*옳은|가장\s*적절한)[^?]*\??\s*$/g, "")
+        .replace(/(?:옳은\s*것은|옳지\s*않은\s*것은|틀린\s*것은|맞는\s*것은|아닌\s*것은)\??\s*$/g, "")
+        .trim();
+
+      if (!stem || stem.length < 18) return "";
+
+      // If statement explicitly references 甲/乙/X/그 타인/위 사례 -> show stem as premise
+      const stmtNeeds = needsCasePremise(card.statement);
+      // Otherwise, only show if stem itself looks like a factual scenario (has 甲/乙 or a full sentence with a period and >= 45 chars)
+      const stemIsScenario = /[甲乙丙丁戊]/.test(stem) || (stem.length >= 45 && /다\./.test(stem));
+      if (!stmtNeeds && !stemIsScenario) return "";
+
+      return stem;
+    }
+
+    function getCleanChoiceExplanation(card) {
+      const idx = Number(card.choice_num || 0);
+      const sym = CHOICE_SYM[idx] || "";
+      const fallback = (card.choice_explanation || "").trim();
+
+      // Try clean re-extraction from full_explanation first so already-synced cards also display cleanly
+      const fullTxt = String(card.full_explanation || "").trim();
+      if (fullTxt && idx >= 1 && idx <= 5) {
+        const firstCircle = fullTxt.indexOf("①");
+        const afterFirst = firstCircle !== -1 ? fullTxt.slice(firstCircle) : fullTxt;
+        const secRel = afterFirst.search(/(?:^|\n)[\s\*\-\•]*(?:정답\s*및|빠른\s*정오|선지\s*분석|선지별\s*해설|선지\s*①~⑤|오답\s*분석|핵심\s*요약|해설\s*:|✅|💡|📌|💣)/);
+        const expStart = firstCircle !== -1 && secRel > 40 ? firstCircle + secRel : Math.min(fullTxt.length, firstCircle + 800);
+        const expRegion = fullTxt.slice(expStart).trim();
+        if (expRegion) {
+          const lines = expRegion.split(/\r?\n/);
+          const sectionStopRe = /^(?:💣|💡|📌|🔍|✅|📝|🎯|⚖️|📚|함정\s*요약표|핵심\s*요약|기출\s*포인트|암기\s*팁|출제\s*경향|총평|결론|정리)/;
+          const collected = [];
+          let active = false;
+          for (const rawLine of lines) {
+            const line = rawLine.replace(/^[\s\*\-\•\·]+/, "").replace(/\*\*/g, "").trim();
+            if (!line) continue;
+            if (sectionStopRe.test(line)) { active = false; continue; }
+            let hitOther = false;
+            for (let k = 1; k <= 5; k++) {
+              if (k !== idx && line.startsWith(CHOICE_SYM[k])) { hitOther = true; break; }
+            }
+            if (hitOther) { active = false; continue; }
+            if (line.startsWith(sym)) {
+              active = true;
+              let cleaned = line;
+              if (!cleaned.startsWith(sym + "번")) {
+                cleaned = cleaned.slice(1).replace(/^[\s\.\)\:]+/, "").trim();
+              }
+              if (cleaned) collected.push(cleaned);
+            } else if (active && collected.join(" ").length < 320) {
+              collected.push(line);
+            }
+          }
+          if (collected.length > 0) {
+            // Prefer the dedicated crisp 1-line (⭕)/(❌)/(O)/(X) quick-check line if present (matches 민법/경제학 style for 관계법규 too!)
+            const oxLine = collected.find((l) => /^(?:[①②③④⑤]\s*)?[\(\[]\s*(?:⭕|❌|O|X|○|×)\s*[\)\]]/i.test(l.trim()));
+            if (oxLine) {
+              const crisp = oxLine.replace(/\s*(?:💣|💡|📌|🔍|📝|🎯)[\s\S]*$/, "").trim();
+              if (crisp.length >= 8) return crisp;
+            }
+            // Otherwise prefer the first concise line before any "함정 및 예시 / 현실 예시" block
+            const filtered = collected.filter((l) => !/(?:함정\s*및\s*예시|현실\s*예시|함정\s*포인트)/.test(l));
+            const baseList = filtered.length > 0 ? filtered : collected;
+            let joined = baseList.join("\n").replace(/\s*(?:💣|💡|📌|🔍|📝|🎯)[\s\S]*$/, "").trim();
+            if (joined.length > 260) joined = joined.slice(0, 257).trim() + "…";
+            if (joined.length >= 6) return joined;
+          }
+        }
+      }
+
+      // Sanitize stored choice_explanation (fix leading "번 " and trailing "💣 함정 요약표...")
+      if (fallback) {
+        let s = fallback.replace(/\s*(?:💣|💡|📌|🔍|📝|🎯)[\s\S]*$/, "").trim();
+        if (sym && s.startsWith("번 ")) s = sym + s;
+        if (s) return s;
+      }
+      return "아래 전체 해설을 펼쳐 확인하세요.";
+    }
+
+    function isTruthyFlag(v) {
+      return v === true || v === "TRUE" || v === "true" || v === 1 || v === "1";
+    }
+
+    function computeCardPriority(card) {
+      const log = app.oxLogs[card.card_id];
+      const today = todayISO();
+      const pcConf = isTruthyFlag(card.pc_confused);
+      const pcConcept = isTruthyFlag(card.pc_concept_confused);
+      const isPcX = card.pc_mark === "X";
+      const isPcTri = card.pc_mark === "TRI";
+
+      // Priority Tiers (lowest number = highest priority):
+      // 10: 1순위 - PC에서 직접 △ 찍은 선지 또는 🧠 논점 이해안됨
+      // 15: 2순위 - 모바일 OX에서 틀린 지문 (재복습)
+      // 20: 3순위 - PC에서 아예 틀린(X) 문항의 지문
+      // 25: 4순위 - PC에서 세모(△) 표시한 문항의 지문
+      // 30: 5순위 - 이전에 맞혔다가 복습 주기(1/3/7/14/30일)가 오늘 도래한 지문
+      // 50: PC에서 완전 정답(O) 맞힌 문항 (기본 '🔥 우선 복습' 제외, '📚 전체 지문'에서만 표시)
+      // 90: 이미 복습 완료 (미래 날짜 예정 또는 암기 졸업)
+      if (log && log.next_review_date && log.next_review_date > today && Number(log.streak || 0) >= 1) {
+        return { tier: 90, label: Number(log.streak) >= 3 ? "✅ 암기 완료" : `📅 ${log.next_review_date} 예정`, cls: "bg-emerald-100 text-emerald-800" };
+      }
+      if (pcConf || pcConcept) {
+        return { tier: 10, label: pcConf ? "1순위 · 🔥 PC 헷갈림" : "1순위 · 🧠 논점 이해안됨", cls: "bg-rose-100 text-rose-800" };
+      }
+      if (log && log.last_result === "X") {
+        return { tier: 15, label: "2순위 · 🔁 OX 오답", cls: "bg-rose-100 text-rose-800" };
+      }
+      if (isPcX) {
+        return { tier: 20, label: "3순위 · ❌ PC 오답", cls: "bg-orange-100 text-orange-900" };
+      }
+      if (isPcTri) {
+        return { tier: 25, label: "4순위 · △ PC 세모", cls: "bg-amber-100 text-amber-900" };
+      }
+      if (log && log.next_review_date && log.next_review_date <= today) {
+        return { tier: 30, label: "5순위 · ⏰ 복습 도래", cls: "bg-indigo-100 text-indigo-800" };
+      }
+      return { tier: 50, label: "PC 정답(O) 문항", cls: "bg-slate-100 text-slate-600" };
+    }
+
+    function shuffleWithinSameTier(list) {
+      // Group by tier (preserving strict tier order), shuffle within each tier, and avoid consecutive choices from the same question
+      const byTier = new Map();
+      for (const item of list) {
+        const t = computeCardPriority(item).tier;
+        if (!byTier.has(t)) byTier.set(t, []);
+        byTier.get(t).push(item);
+      }
+      const tiers = Array.from(byTier.keys()).sort((a, b) => a - b);
+      const out = [];
+      for (const t of tiers) {
+        const arr = byTier.get(t);
+        // Fisher-Yates shuffle
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        // Light de-clustering: if two adjacent cards share the same question_id, swap with a later card
+        for (let i = 1; i < arr.length; i++) {
+          if (arr[i].question_id === arr[i - 1].question_id) {
+            for (let k = i + 1; k < arr.length; k++) {
+              if (arr[k].question_id !== arr[i - 1].question_id) {
+                [arr[i], arr[k]] = [arr[k], arr[i]];
+                break;
+              }
+            }
+          }
+        }
+        out.push(...arr);
+      }
+      return out;
+    }
+
+    function rebuildQueue() {
+      if (typeof audioState !== "undefined" && audioState.active) stopAudioMode(true);
+      const scoped = getPlayableCards().filter((c) => app.subject === "전체" || c.subject === app.subject);
+      const today = todayISO();
+
+      let filtered = scoped;
+      if (app.mode === "priority") {
+        filtered = scoped.filter((c) => computeCardPriority(c).tier <= 35);
+      } else if (app.mode === "pc_weak") {
+        filtered = scoped.filter((c) =>
+          isTruthyFlag(c.pc_confused) || isTruthyFlag(c.pc_concept_confused) || c.pc_mark === "X" || c.pc_mark === "TRI"
+        );
+      }
+
+      app.queue = shuffleWithinSameTier(filtered);
+      app.queueIdx = 0;
+      app.answered = false;
+      renderAll();
+    }
+
+    function renderSubjectPills() {
+      const box = document.getElementById("subject-pills");
+      box.innerHTML = SUBJECTS.map((s) => {
+        const active = app.subject === s;
+        const cnt = getPlayableCards().filter((c) => (s === "전체" || c.subject === s) && computeCardPriority(c).tier <= 35).length;
+        return `<button type="button" data-subj="${s}" class="subj-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+          active ? "bg-blue-600 text-white shadow-xs" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+        }">${SHORT_SUBJ[s]} <span class="opacity-75 text-[10px]">${cnt}</span></button>`;
+      }).join("");
+      box.querySelectorAll(".subj-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          app.subject = b.dataset.subj;
+          rebuildQueue();
+        });
+      });
+    }
+
+    function renderStats() {
+      const scoped = getPlayableCards().filter((c) => app.subject === "전체" || c.subject === app.subject);
+      const dueCnt = scoped.filter((c) => computeCardPriority(c).tier <= 35).length;
+      const masteredCnt = scoped.filter((c) => Number(app.oxLogs[c.card_id]?.streak || 0) >= 3).length;
+      document.getElementById("stat-today").textContent = String(app.todayCount);
+      document.getElementById("stat-due").textContent = String(dueCnt);
+      document.getElementById("stat-mastered").textContent = String(masteredCnt);
+
+      document.querySelectorAll(".mode-btn").forEach((b) => {
+        const act = b.dataset.mode === app.mode;
+        b.className = act
+          ? "mode-btn py-1.5 rounded-lg bg-slate-900 text-white transition"
+          : "mode-btn py-1.5 rounded-lg text-slate-600 transition";
+      });
+    }
+
+    function renderCurrentCard() {
+      const emptyEl = document.getElementById("empty-card");
+      const cardEl = document.getElementById("quiz-card");
+      const footEl = document.getElementById("thumb-footer");
+
+      if (!app.queue.length || app.queueIdx >= app.queue.length) {
+        cardEl.classList.add("hidden");
+        footEl.classList.add("hidden");
+        emptyEl.classList.remove("hidden");
+        if (!app.scriptUrl && app.cards.length === 0) {
+          document.getElementById("empty-title").textContent = "구글 시트를 연결해 주세요";
+          document.getElementById("empty-desc").textContent = "오른쪽 위 [⚙️ 시트 연결]에서 Apps Script URL을 입력하면 PC에서 푼 지문들이 1문장씩 OX 카드로 자동 불러와집니다.";
+        } else if (app.cards.length === 0) {
+          document.getElementById("empty-title").textContent = "아직 동기화된 OX 지문이 없습니다";
+          document.getElementById("empty-desc").textContent = "PC 1차 트래커 상단 [☁️ 폰 OX 연동]에서 '기존 해설 전체 동기화'를 1회 누르시거나, PC에서 문제를 풀어 해설이 생성되면 여기에 바로 나타납니다.";
+        } else {
+          document.getElementById("empty-title").textContent = "오늘의 우선 복습을 모두 마쳤습니다! 🎉";
+          document.getElementById("empty-desc").textContent = "다른 과목을 선택하거나 상단 '📚 전체 지문' 모드로 추가 복습을 이어갈 수 있어요.";
+        }
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      cardEl.classList.remove("hidden");
+      footEl.classList.remove("hidden");
+
+      const c = app.queue[app.queueIdx];
+      const prio = computeCardPriority(c);
+
+      const pBadge = document.getElementById("card-priority-badge");
+      pBadge.textContent = prio.label;
+      pBadge.className = `text-[11px] font-extrabold px-2 py-0.5 rounded-lg ${prio.cls}`;
+
+      const cSym = CHOICE_SYM[Number(c.choice_num)] || `${c.choice_num}번`;
+      document.getElementById("card-source-badge").textContent = `${c.round}회 ${SHORT_SUBJ[c.subject] || c.subject} ${c.number}번 · ${cSym}`;
+      document.getElementById("card-queue-pos").textContent = `${app.queueIdx + 1} / ${app.queue.length}`;
+      document.getElementById("card-unit-label").textContent = `${c.unit || ""} › ${c.sub_topic || ""}`;
+      const premiseBox = document.getElementById("card-premise-box");
+      const premiseTxt = document.getElementById("card-premise-text");
+      if (premiseBox && premiseTxt) {
+        const premise = extractCasePremiseFromFullExp(c);
+        if (premise) {
+          premiseTxt.textContent = premise;
+          premiseBox.classList.remove("hidden");
+        } else {
+          premiseTxt.textContent = "";
+          premiseBox.classList.add("hidden");
+        }
+      }
+      document.getElementById("card-statement").textContent = c.statement || "";
+
+      document.getElementById("answer-panel").classList.add("hidden");
+      document.getElementById("full-exp-box").classList.add("hidden");
+      document.getElementById("btn-toggle-full-exp").textContent = "📖 전체 해설 펼치기 ▾";
+      document.getElementById("ox-btn-row").classList.remove("hidden");
+      document.getElementById("next-btn-row").classList.add("hidden");
+      app.answered = false;
+    }
+
+    function renderAll() {
+      renderSubjectPills();
+      renderStats();
+      renderCurrentCard();
+    }
+
+    async function pushOxLogToCloud(log) {
+      if (!app.scriptUrl) return;
+      try {
+        await fetch(app.scriptUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "upsert_ox_log", log })
+        });
+      } catch (e) {}
+    }
+
+    function handleOxAnswer(userSaysTrue) {
+      if (app.answered || !app.queue[app.queueIdx]) return;
+      app.answered = true;
+      const c = app.queue[app.queueIdx];
+      const actualTrue = isTruthyFlag(c.is_true);
+      const isCorrect = (userSaysTrue === actualTrue);
+
+      const prev = app.oxLogs[c.card_id] || {
+        card_id: c.card_id, streak: 0, interval_days: 0, total_tries: 0, wrong_count: 0
+      };
+      const nextStreak = isCorrect ? (Number(prev.streak || 0) + 1) : 0;
+      const nextInterval = isCorrect
+        ? SR_INTERVALS[Math.min(nextStreak - 1, SR_INTERVALS.length - 1)]
+        : 0;
+      const nextDate = nextInterval > 0 ? addDaysISO(nextInterval) : todayISO();
+
+      const updatedLog = {
+        card_id: c.card_id,
+        streak: nextStreak,
+        interval_days: nextInterval,
+        next_review_date: nextDate,
+        last_result: isCorrect ? "O" : "X",
+        last_reviewed_at: new Date().toISOString(),
+        total_tries: Number(prev.total_tries || 0) + 1,
+        wrong_count: Number(prev.wrong_count || 0) + (isCorrect ? 0 : 1)
+      };
+
+      app.oxLogs[c.card_id] = updatedLog;
+      app.todayCount++;
+      saveLocal();
+      pushOxLogToCloud(updatedLog);
+
+      // If wrong, append to back of current session queue for same-day retry!
+      if (!isCorrect) {
+        app.queue.push(c);
+      }
+
+      // Render feedback panel
+      const banner = document.getElementById("answer-banner");
+      const ansSym = actualTrue ? "O (옳은 지문)" : "X (틀린 지문)";
+      if (isCorrect) {
+        banner.className = "rounded-2xl p-3.5 text-sm font-extrabold flex items-center justify-between gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200";
+        banner.innerHTML = `<span>✅ 정답! · ${ansSym}</span><span class="text-xs">${nextStreak >= 3 ? "🎓 암기 졸업" : `연속 ${nextStreak}회`}</span>`;
+      } else {
+        banner.className = "rounded-2xl p-3.5 text-sm font-extrabold flex items-center justify-between gap-2 bg-rose-50 text-rose-800 border border-rose-200";
+        banner.innerHTML = `<span>❌ 오답 · 정답은 ${ansSym}</span><span class="text-xs">오늘 뒤에서 재출제</span>`;
+      }
+
+      document.getElementById("answer-choice-exp").textContent = getCleanChoiceExplanation(c);
+      document.getElementById("answer-sr-info").textContent = isCorrect
+        ? `다음 복습: ${nextInterval}일 뒤 (${nextDate})`
+        : "연속 정답 초기화 · 오늘 다시 복습";
+      document.getElementById("full-exp-box").textContent = c.full_explanation || "";
+
+      document.getElementById("answer-panel").classList.remove("hidden");
+      document.getElementById("ox-btn-row").classList.add("hidden");
+      document.getElementById("next-btn-row").classList.remove("hidden");
+      renderStats();
+    }
+
+    function markCurrentUnsureTomorrow() {
+      const c = app.queue[app.queueIdx];
+      if (!c) return;
+      const log = app.oxLogs[c.card_id];
+      if (!log) return;
+      log.streak = 0;
+      log.interval_days = 1;
+      log.next_review_date = addDaysISO(1);
+      log.last_result = "TRI";
+      log.last_reviewed_at = new Date().toISOString();
+      saveLocal();
+      pushOxLogToCloud(log);
+      document.getElementById("answer-sr-info").textContent = `△ 아리송 처리 → 내일(${log.next_review_date}) 다시 출제`;
+      showToast("내일 다시 복습하도록 설정했습니다!");
+    }
+
+    async function syncFromCloud(showMsg = false) {
+      const sub = document.getElementById("sync-status-sub");
+      if (!app.scriptUrl) {
+        sub.textContent = "시트 주소 미설정";
+        return;
+      }
+      sub.textContent = "구글 시트 동기화 중...";
+      try {
+        const resp = await fetch(`${app.scriptUrl}?action=pull_all`);
+        const data = await resp.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || "응답 오류");
+        app.cards = Array.isArray(data.cards) ? data.cards : [];
+        // Merge cloud ox_logs (preferring newer last_reviewed_at)
+        (data.ox_logs || []).forEach((cl) => {
+          if (!cl || !cl.card_id) return;
+          const local = app.oxLogs[cl.card_id];
+          if (!local || String(cl.last_reviewed_at || "") >= String(local.last_reviewed_at || "")) {
+            app.oxLogs[cl.card_id] = cl;
+          }
+        });
+        saveLocal();
+        sub.textContent = `연결됨 · 지문 ${getPlayableCards().length}장`;
+        rebuildQueue();
+        if (showMsg) showToast(`동기화 완료! 총 ${app.cards.length}개 OX 지문 로드됨`);
+      } catch (e) {
+        sub.textContent = "오프라인 캐시 사용 중";
+        if (showMsg) showToast("시트 동기화 실패 — 주소와 배포 권한을 확인해 주세요.");
+      }
+    }
+
+    // --- Hands-Free Auto-Listening (TTS + Wake Lock) ---
+    const audioState = {
+      active: false,
+      runToken: 0,
+      timer: null,
+      countdownTimer: null,
+      safetyTimer: null,
+      wakeLock: null
+    };
+
+    function sanitizeForKoreanTTS(raw) {
+      return String(raw || "")
+        .replace(/甲/g, "갑")
+        .replace(/乙/g, "을")
+        .replace(/丙/g, "병")
+        .replace(/丁/g, "정")
+        .replace(/戊/g, "무")
+        .replace(/\(O\)|\[O\]/gi, "오, 옳은 지문")
+        .replace(/\(X\)|\[X\]/gi, "엑스, 틀린 지문")
+        .replace(/[①②③④⑤]/g, "")
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+        .replace(/[•·※▶►▸▾▴\|\/]+/g, ", ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function pickKoreanVoice() {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      return voices.find((v) => /ko[-_]?KR/i.test(v.lang) && /google|samsung|yuna|sora|natural/i.test(v.name))
+        || voices.find((v) => /ko/i.test(v.lang))
+        || null;
+    }
+
+    async function acquireWakeLock() {
+      try {
+        if ("wakeLock" in navigator && !audioState.wakeLock) {
+          audioState.wakeLock = await navigator.wakeLock.request("screen");
+          audioState.wakeLock.addEventListener("release", () => { audioState.wakeLock = null; });
+        }
+      } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+      try {
+        if (audioState.wakeLock) {
+          audioState.wakeLock.release();
+          audioState.wakeLock = null;
+        }
+      } catch (e) {}
+    }
+
+    function setAudioStatus(msg) {
+      const el = document.getElementById("audio-status-text");
+      if (el) el.textContent = msg;
+    }
+
+    function clearAudioTimers() {
+      if (audioState.timer) { clearTimeout(audioState.timer); audioState.timer = null; }
+      if (audioState.countdownTimer) { clearInterval(audioState.countdownTimer); audioState.countdownTimer = null; }
+      if (audioState.safetyTimer) { clearTimeout(audioState.safetyTimer); audioState.safetyTimer = null; }
+    }
+
+    function stopAudioMode(silent = false) {
+      audioState.active = false;
+      audioState.runToken++;
+      clearAudioTimers();
+      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      releaseWakeLock();
+      const bar = document.getElementById("audio-bar");
+      const btn = document.getElementById("btn-audio-toggle");
+      if (bar) bar.classList.add("hidden");
+      if (btn) {
+        btn.textContent = "🎧 듣기";
+        btn.className = "px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition";
+      }
+      if (!silent) showToast("자동 듣기 모드를 중지했습니다.");
+    }
+
+    function speakTextPromise(text, token) {
+      return new Promise((resolve) => {
+        if (!audioState.active || token !== audioState.runToken || !("speechSynthesis" in window)) {
+          resolve(false);
+          return;
+        }
+        const cleaned = sanitizeForKoreanTTS(text);
+        if (!cleaned) { resolve(true); return; }
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+
+        const u = new SpeechSynthesisUtterance(cleaned);
+        u.lang = "ko-KR";
+        const rateEl = document.getElementById("sel-audio-rate");
+        const rate = rateEl ? parseFloat(rateEl.value) || 1.2 : 1.2;
+        u.rate = rate;
+        const koVoice = pickKoreanVoice();
+        if (koVoice) u.voice = koVoice;
+
+        let settled = false;
+        const finish = (ok) => {
+          if (settled) return;
+          settled = true;
+          if (audioState.safetyTimer) { clearTimeout(audioState.safetyTimer); audioState.safetyTimer = null; }
+          resolve(ok);
+        };
+        u.onend = () => finish(true);
+        u.onerror = () => finish(true);
+
+        const estMs = Math.max(4500, Math.min(28000, Math.round((cleaned.length * 165) / rate) + 3000));
+        audioState.safetyTimer = setTimeout(() => finish(true), estMs);
+
+        try {
+          window.speechSynthesis.speak(u);
+        } catch (e) {
+          finish(false);
+        }
+      });
+    }
+
+    function waitCountdownPromise(seconds, token) {
+      return new Promise((resolve) => {
+        let left = seconds;
+        setAudioStatus(`🤔 생각 시간 ${left}초... (O일까 X일까?)`);
+        audioState.countdownTimer = setInterval(() => {
+          if (!audioState.active || token !== audioState.runToken) {
+            clearInterval(audioState.countdownTimer);
+            audioState.countdownTimer = null;
+            resolve(false);
+            return;
+          }
+          left--;
+          if (left <= 0) {
+            clearInterval(audioState.countdownTimer);
+            audioState.countdownTimer = null;
+            resolve(true);
+          } else {
+            setAudioStatus(`🤔 생각 시간 ${left}초... (O일까 X일까?)`);
+          }
+        }, 1000);
+      });
+    }
+
+    function revealPassiveAnswerForAudio(c) {
+      const actualTrue = isTruthyFlag(c.is_true);
+      const banner = document.getElementById("answer-banner");
+      const ansSym = actualTrue ? "O (옳은 지문)" : "X (틀린 지문)";
+      banner.className = actualTrue
+        ? "rounded-2xl p-3.5 text-sm font-extrabold flex items-center justify-between gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200"
+        : "rounded-2xl p-3.5 text-sm font-extrabold flex items-center justify-between gap-2 bg-rose-50 text-rose-800 border border-rose-200";
+      banner.innerHTML = `<span>🎧 정답: ${ansSym}</span><span class="text-xs">자동 듣기 모드</span>`;
+      document.getElementById("answer-choice-exp").textContent = getCleanChoiceExplanation(c);
+      document.getElementById("answer-sr-info").textContent = "자동 듣기 중에는 학습 기록이 변경되지 않습니다.";
+      document.getElementById("full-exp-box").textContent = c.full_explanation || "전체 해설이 없습니다.";
+      document.getElementById("full-exp-box").classList.add("hidden");
+      document.getElementById("btn-toggle-full-exp").textContent = "📖 전체 해설 펼치기 ▾";
+      document.getElementById("answer-panel").classList.remove("hidden");
+      document.getElementById("ox-btn-row").classList.add("hidden");
+      document.getElementById("next-btn-row").classList.remove("hidden");
+    }
+
+    async function runAudioCardLoop(token) {
+      if (!audioState.active || token !== audioState.runToken) return;
+      if (!app.queue.length || app.queueIdx >= app.queue.length) {
+        setAudioStatus("🎉 모든 지문 듣기를 완료했습니다!");
+        await speakTextPromise("오늘의 우선 복습 지문을 모두 들었습니다.", token);
+        stopAudioMode(true);
+        return;
+      }
+
+      renderCurrentCard();
+      const c = app.queue[app.queueIdx];
+      if (!c) { stopAudioMode(true); return; }
+
+      // 1) Read optional case premise + statement
+      const premise = extractCasePremiseFromFullExp(c);
+      const subjLabel = SHORT_SUBJ[c.subject] || c.subject;
+      setAudioStatus(`🗣️ 지문 읽는 중 (${app.queueIdx + 1}/${app.queue.length})`);
+      const questionSpeech = premise
+        ? `${subjLabel} 사례 전제. ${premise}. 지문. ${c.statement}`
+        : `${subjLabel}. ${c.statement}`;
+      const ok1 = await speakTextPromise(questionSpeech, token);
+      if (!ok1 || !audioState.active || token !== audioState.runToken) return;
+
+      // 2) Think pause countdown
+      const pauseEl = document.getElementById("sel-audio-pause");
+      const pauseSec = pauseEl ? parseInt(pauseEl.value, 10) || 2 : 2;
+      const ok2 = await waitCountdownPromise(pauseSec, token);
+      if (!ok2 || !audioState.active || token !== audioState.runToken) return;
+
+      // 3) Reveal answer & read answer + concise explanation
+      revealPassiveAnswerForAudio(c);
+      const actualTrue = isTruthyFlag(c.is_true);
+      const ansSpeech = actualTrue ? "정답은 오." : "정답은 엑스.";
+      const readExp = document.getElementById("chk-audio-exp")?.checked;
+      let expSpeech = "";
+      if (readExp) {
+        let rawExp = String(getCleanChoiceExplanation(c) || "").trim();
+        if (rawExp && !rawExp.includes("전체 해설을")) {
+          // Stop before lengthy sub-blocks (현실 예시, 함정 포인트, 출제 포인트, 암기 팁)
+          rawExp = rawExp.split(/\r?\n/).filter((l) => l.trim())[0] || rawExp;
+          rawExp = rawExp.replace(/\s*(?:[①②③④⑤]번\s*)?(?:현실\s*예시|함정\s*포인트|출제\s*포인트|암기\s*팁|핵심\s*정리)\s*[:：][\s\S]*$/i, "");
+          // Strip redundant leading O/X markers since ansSpeech already announces O/X
+          rawExp = rawExp
+            .replace(/^[①②③④⑤]?\s*(?:번\s*)?(?:[\(\[]\s*(?:⭕|❌|○|×|[OXox])\s*[\)\]]|(?:⭕|❌|○|×|[OXox])\s*[:：\-]?|옳은\s*지문|틀린\s*지문)\s*[:：\-\.]?\s*/i, "")
+            .trim();
+          const cleaned = sanitizeForKoreanTTS(rawExp);
+          // Keep at most 1~2 complete sentences (~110 chars) without cutting mid-word
+          if (cleaned.length <= 115) {
+            expSpeech = cleaned;
+          } else {
+            const sents = cleaned.match(/[^.!?]+[.!?]?/g) || [cleaned];
+            let acc = "";
+            for (const st of sents) {
+              if (!acc) acc = st.trim();
+              else if ((acc + " " + st.trim()).length <= 115) acc += " " + st.trim();
+              else break;
+            }
+            expSpeech = acc.length > 125 ? acc.slice(0, 120).replace(/\s+\S*$/, "") : acc;
+          }
+        }
+      }
+      setAudioStatus(actualTrue ? "✅ 정답: O (핵심 해설 읽는 중...)" : "❌ 정답: X (핵심 해설 읽는 중...)");
+      const ok3 = await speakTextPromise(expSpeech ? `${ansSpeech} ${expSpeech}` : ansSpeech, token);
+      if (!ok3 || !audioState.active || token !== audioState.runToken) return;
+
+      // 4) Short gap then auto-advance
+      setAudioStatus("⏭ 다음 지문으로 이동합니다...");
+      audioState.timer = setTimeout(() => {
+        if (!audioState.active || token !== audioState.runToken) return;
+        app.queueIdx++;
+        runAudioCardLoop(token);
+      }, 700);
+    }
+
+    function startAudioMode() {
+      if (!("speechSynthesis" in window)) {
+        showToast("이 브라우저에서는 음성 읽기를 지원하지 않습니다.");
+        return;
+      }
+      if (!app.queue.length || app.queueIdx >= app.queue.length) {
+        showToast("읽어줄 지문이 없습니다.");
+        return;
+      }
+      audioState.active = true;
+      audioState.runToken++;
+      clearAudioTimers();
+      acquireWakeLock();
+      const bar = document.getElementById("audio-bar");
+      const btn = document.getElementById("btn-audio-toggle");
+      if (bar) bar.classList.remove("hidden");
+      if (btn) {
+        btn.textContent = "⏹ 중지";
+        btn.className = "px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition";
+      }
+      runAudioCardLoop(audioState.runToken);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadLocal();
+      renderAll();
+      if (app.scriptUrl) syncFromCloud(false);
+
+      document.querySelectorAll(".mode-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          app.mode = b.dataset.mode;
+          rebuildQueue();
+        });
+      });
+
+      document.getElementById("btn-hide-card").addEventListener("click", hideCurrentCard);
+      document.getElementById("btn-audio-toggle").addEventListener("click", () => {
+        if (audioState.active) stopAudioMode(false);
+        else startAudioMode();
+      });
+      document.getElementById("btn-audio-stop").addEventListener("click", () => stopAudioMode(false));
+      document.getElementById("btn-audio-skip").addEventListener("click", () => {
+        if (!audioState.active) return;
+        audioState.runToken++;
+        clearAudioTimers();
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        app.queueIdx++;
+        runAudioCardLoop(audioState.runToken);
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && audioState.active) acquireWakeLock();
+      });
+      document.getElementById("btn-choose-o").addEventListener("click", () => {
+        if (audioState.active) stopAudioMode(true);
+        handleOxAnswer(true);
+      });
+      document.getElementById("btn-choose-x").addEventListener("click", () => {
+        if (audioState.active) stopAudioMode(true);
+        handleOxAnswer(false);
+      });
+      document.getElementById("btn-mark-unsure").addEventListener("click", markCurrentUnsureTomorrow);
+      document.getElementById("btn-next-card").addEventListener("click", () => {
+        app.queueIdx++;
+        renderCurrentCard();
+      });
+
+      document.getElementById("btn-toggle-full-exp").addEventListener("click", () => {
+        const box = document.getElementById("full-exp-box");
+        const isHidden = box.classList.contains("hidden");
+        box.classList.toggle("hidden", !isHidden);
+        document.getElementById("btn-toggle-full-exp").textContent = isHidden ? "📖 전체 해설 접기 ▴" : "📖 전체 해설 펼치기 ▾";
+      });
+
+      const openSettings = () => {
+        document.getElementById("input-script-url").value = app.scriptUrl || "";
+        document.getElementById("settings-modal").classList.remove("hidden");
+      };
+      document.getElementById("btn-open-settings").addEventListener("click", openSettings);
+      document.getElementById("btn-empty-settings").addEventListener("click", openSettings);
+      document.getElementById("btn-close-settings").addEventListener("click", () => {
+        document.getElementById("settings-modal").classList.add("hidden");
+      });
+      document.getElementById("btn-sync-now").addEventListener("click", () => syncFromCloud(true));
+      document.getElementById("btn-empty-sync").addEventListener("click", () => syncFromCloud(true));
+
+      document.getElementById("btn-test-url").addEventListener("click", async () => {
+        const u = document.getElementById("input-script-url").value.trim();
+        if (!u) { showToast("URL을 입력해 주세요."); return; }
+        try {
+          const r = await fetch(`${u}?action=ping`);
+          const d = await r.json();
+          if (d && d.ok) showToast("✅ 연결 성공! 저장 후 동기화를 누르세요.");
+          else showToast("연결 실패: 배포 설정을 확인해 주세요.");
+        } catch (e) {
+          showToast("연결 실패: URL이 올바른지 확인해 주세요.");
+        }
+      });
+
+      document.getElementById("btn-save-url").addEventListener("click", () => {
+        app.scriptUrl = document.getElementById("input-script-url").value.trim();
+        saveLocal();
+        document.getElementById("settings-modal").classList.add("hidden");
+        syncFromCloud(true);
+      });
+    });
+  </script>
+</body>
+</html>
