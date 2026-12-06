@@ -476,26 +476,52 @@
       return v === true || v === "TRUE" || v === "true" || v === 1 || v === "1";
     }
 
-    function computeCardPriority(card) {
+    function getQuestionsWithSpecificConfusedChoices() {
+      const set = new Set();
+      for (const c of (app.cards || [])) {
+        if (isTruthyFlag(c.pc_confused)) {
+          set.add(c.question_id);
+        }
+      }
+      return set;
+    }
+
+    function isCardWeakTarget(card, specificConfQSet) {
+      const pcConf = isTruthyFlag(card.pc_confused);
+      const pcConcept = isTruthyFlag(card.pc_concept_confused);
+      if (pcConf || pcConcept) return true;
+      const isPcX = card.pc_mark === "X";
+      const isPcTri = card.pc_mark === "TRI";
+      if (!isPcX && !isPcTri) return false;
+      // 특정 선지(△①~⑤)만 콕 찍어 표시한 문항은, 체크하지 않은 나머지 선지를 불필요 지문으로 제외!
+      const qSet = specificConfQSet || getQuestionsWithSpecificConfusedChoices();
+      if (qSet.has(card.question_id)) return false;
+      return true;
+    }
+
+    function computeCardPriority(card, specificConfQSet) {
       const log = app.oxLogs[card.card_id];
       const today = todayISO();
       const pcConf = isTruthyFlag(card.pc_confused);
       const pcConcept = isTruthyFlag(card.pc_concept_confused);
       const isPcX = card.pc_mark === "X";
       const isPcTri = card.pc_mark === "TRI";
+      const weakTarget = isCardWeakTarget(card, specificConfQSet);
+      const allowWholeX = isPcX && weakTarget;
+      const allowWholeTri = isPcTri && weakTarget;
 
       // Priority Tiers (lowest number = highest priority):
       // 10: 1순위 - PC에서 직접 △ 찍은 선지 또는 🧠 논점 이해안됨
       // 15: 2순위 - 모바일 OX에서 틀린 지문 (재복습)
-      // 20: 3순위 - PC에서 아예 틀린(X) 문항의 지문
-      // 25: 4순위 - PC에서 세모(△) 표시한 문항의 지문
+      // 20: 3순위 - PC에서 통째로 틀린(X) 문항의 지문 (특정 선지 △ 미지정 시)
+      // 25: 4순위 - PC에서 통째로 세모(△) 표시한 문항의 지문 (특정 선지 △ 미지정 시)
       // 30: 5순위 - 이전에 맞혔다가 복습 주기(1/3/7/14/30일)가 오늘 도래한 지문
-      // 50: PC에서 완전 정답(O) 맞힌 문항 (기본 '🔥 우선 복습' 제외, '📚 전체 지문'에서만 표시)
+      // 50: PC 정답(O) 또는 특정 선지 △ 지정 문항의 미체크 선지 ('🔥 우선 복습'·'PC 약점' 제외, '📚 전체 지문'에서만 표시)
       // 90: 이미 복습 완료 (미래 날짜 예정 또는 암기 졸업)
       if (log && log.next_review_date && log.next_review_date > today && Number(log.streak || 0) >= 1) {
         return { tier: 90, label: Number(log.streak) >= 3 ? "✅ 암기 완료" : `📅 ${log.next_review_date} 예정`, cls: "bg-emerald-100 text-emerald-800" };
       }
-      // 0순위 (최우선): 오늘 PC에서 학습(풀이 또는 해설 동기화)한 지문
+      // 0순위 (최우선): 오늘 PC에서 학습(풀이 또는 해설 동기화)한 약점 지문
       if (isStudiedToday(card)) {
         if (pcConf || pcConcept) {
           return { tier: 1, label: pcConf ? "최우선 · 🆕 오늘 학습 (🔥 헷갈림)" : "최우선 · 🆕 오늘 학습 (🧠 논점)", cls: "bg-rose-600 text-white" };
@@ -503,13 +529,12 @@
         if (log && log.last_result === "X") {
           return { tier: 2, label: "최우선 · 🆕 오늘 학습 (🔁 OX 오답)", cls: "bg-rose-600 text-white" };
         }
-        if (isPcX) {
+        if (allowWholeX) {
           return { tier: 3, label: "최우선 · 🆕 오늘 학습 (❌ PC 오답)", cls: "bg-orange-600 text-white" };
         }
-        if (isPcTri) {
+        if (allowWholeTri) {
           return { tier: 4, label: "최우선 · 🆕 오늘 학습 (△ PC 세모)", cls: "bg-amber-600 text-white" };
         }
-        return { tier: 5, label: "최우선 · 🆕 오늘 학습 지문", cls: "bg-blue-600 text-white" };
       }
       if (pcConf || pcConcept) {
         return { tier: 10, label: pcConf ? "1순위 · 🔥 PC 헷갈림" : "1순위 · 🧠 논점 이해안됨", cls: "bg-rose-100 text-rose-800" };
@@ -517,16 +542,16 @@
       if (log && log.last_result === "X") {
         return { tier: 15, label: "2순위 · 🔁 OX 오답", cls: "bg-rose-100 text-rose-800" };
       }
-      if (isPcX) {
+      if (allowWholeX) {
         return { tier: 20, label: "3순위 · ❌ PC 오답", cls: "bg-orange-100 text-orange-900" };
       }
-      if (isPcTri) {
+      if (allowWholeTri) {
         return { tier: 25, label: "4순위 · △ PC 세모", cls: "bg-amber-100 text-amber-900" };
       }
       if (log && log.next_review_date && log.next_review_date <= today) {
         return { tier: 30, label: "5순위 · ⏰ 복습 도래", cls: "bg-indigo-100 text-indigo-800" };
       }
-      return { tier: 50, label: "PC 정답(O) 문항", cls: "bg-slate-100 text-slate-600" };
+      return { tier: 50, label: (isPcX || isPcTri) ? "미체크 선지 (제외)" : "PC 정답(O) 문항", cls: "bg-slate-100 text-slate-600" };
     }
 
     function shuffleWithinSameTier(list) {
@@ -571,9 +596,8 @@
       if (app.mode === "priority") {
         filtered = scoped.filter((c) => computeCardPriority(c).tier <= 35);
       } else if (app.mode === "pc_weak") {
-        filtered = scoped.filter((c) =>
-          isTruthyFlag(c.pc_confused) || isTruthyFlag(c.pc_concept_confused) || c.pc_mark === "X" || c.pc_mark === "TRI"
-        );
+        const specificQSet = getQuestionsWithSpecificConfusedChoices();
+        filtered = scoped.filter((c) => isCardWeakTarget(c, specificQSet));
       }
 
       app.queue = shuffleWithinSameTier(filtered);
