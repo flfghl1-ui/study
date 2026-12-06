@@ -365,6 +365,10 @@
       if (firstCircle <= 0) return "";
 
       const rawHead = fullTxt.slice(0, Math.min(firstCircle, 1200));
+      // Reject Gemini/explanation prose immediately so answers or intuitive examples NEVER leak into 📋 사례 전제!
+      if (/(?:정답은|정답\s*[:：]|복잡한\s*용어만\s*빼면|용어·핵심|핵심\s*원리|쉽게\s*이해하기|상황\s*설정|가장\s*헷갈리|틀린\s*지문입니다|옳은\s*지문입니다|선지\s*비교|입니다\.|습니다\.)/.test(rawHead)) {
+        return "";
+      }
       const lines = rawHead.split(/\r?\n/)
         .map((l) => l.replace(/^[\s\*\-\•\·]+/, "").replace(/\*\*/g, "").trim())
         .filter((l) => {
@@ -384,7 +388,7 @@
         .replace(/(?:옳은\s*것은|옳지\s*않은\s*것은|틀린\s*것은|맞는\s*것은|아닌\s*것은)\??\s*$/g, "")
         .trim();
 
-      if (!stem || stem.length < 18) return "";
+      if (!stem || stem.length < 18 || stem.length > 340 || /[①②③④⑤]/.test(stem)) return "";
 
       // If statement explicitly references 甲/乙/X/그 타인/위 사례 -> show stem as premise
       const stmtNeeds = needsCasePremise(card.statement);
@@ -405,7 +409,7 @@
       if (fullTxt && idx >= 1 && idx <= 5) {
         let expRegion = "";
         // 1) Look for explicit explanation section header anywhere in fullTxt (handles new lean NLM format where 📌 appears BEFORE ①)
-        const hdrMatch = fullTxt.match(/(?:^|\n)[\s\*\-\•#]*(?:📌[^\n]*|선지\s*①~⑤[^\n]*|선지별\s*해설[^\n]*|선지\s*분석[^\n]*|빠른\s*정오[^\n]*|정답\s*및\s*해설[^\n]*|오답\s*분석[^\n]*)/);
+        const hdrMatch = fullTxt.match(/(?:^|\n)[\s\*\-\•#]*(?:\d+\.\s*)?(?:📌[^\n]*|선지\s*①~⑤[^\n]*|선지별\s*(?:해설|분석|풀이|정리)[^\n]*|각\s*선지[^\n]*|선지\s*분석[^\n]*|빠른\s*정오[^\n]*|정답\s*및\s*해설[^\n]*|오답\s*분석[^\n]*)/);
         if (hdrMatch && typeof hdrMatch.index === "number") {
           expRegion = fullTxt.slice(hdrMatch.index + hdrMatch[0].length).trim();
         } else {
@@ -441,7 +445,7 @@
                 cleaned = cleaned.slice(1).replace(/^[\s\.\)\:]+/, "").trim();
               }
               if (cleaned) collected.push(cleaned);
-            } else if (active && collected.join(" ").length < 420) {
+            } else if (active && collected.join(" ").length < 900) {
               collected.push(line);
             }
           }
@@ -457,7 +461,7 @@
               }
             }
             let joined = baseList.join("\n").replace(/\s*(?:💣|💡|📌|🔍|🔎|🧮|📝|🎯)[\s\S]*$/, "").trim();
-            if (joined.length > 420) joined = joined.slice(0, 417).trim() + "…";
+            if (joined.length > 900) joined = joined.slice(0, 897).trim() + "…";
             if (joined.length >= 6) return joined;
           }
         }
